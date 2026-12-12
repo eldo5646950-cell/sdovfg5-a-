@@ -1,0 +1,2402 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelioPulse — Моніторинг та діагностика СЕС</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --tint-alpha: 0.84;
+      --card-alpha: 0.96;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #64748b;
+      --accent: #e07a16;
+      --accent-dark: #c2650c;
+      --green-bg: #ecfdf5;
+      --green-bd: #86efac;
+      --green-tx: #15803d;
+      --green-dot: #16a34a;
+      --yellow-bg: #fefce8;
+      --yellow-bd: #fde047;
+      --yellow-tx: #a16207;
+      --yellow-dot: #eab308;
+      --orange-bg: #fff7ed;
+      --orange-bd: #fdba74;
+      --orange-tx: #c2410c;
+      --orange-dot: #f97316;
+      --red-bg: #fef2f2;
+      --red-bd: #fca5a5;
+      --red-tx: #b91c1c;
+      --red-dot: #dc2626;
+      --radius: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text-main);
+      background-color: var(--bg-page);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Повноекранний фон сонячної станції із вбудованим резервним SVG-пейзажем СЕС на заході сонця */
+    .station-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-color: #d98236;
+      background-image:
+        url('photo_2026-12-12_14-17-40_2.jpg'),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='45%25' stop-color='%23d97706'/%3E%3Cstop offset='100%25' stop-color='%23451a03'/%3E%3C/linearGradient%3E%3ClinearGradient id='pv' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23fde68a'/%3E%3Cstop offset='55%25' stop-color='%231e293b'/%3E%3Cstop offset='100%25' stop-color='%230f172a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='900' fill='url(%23sky)'/%3E%3Ccircle cx='1380' cy='140' r='190' fill='%23fef3c7' opacity='0.45'/%3E%3Cg stroke='%2394a3b8' stroke-width='2'%3E%3Cpolygon points='80,260 360,260 240,880 -80,880' fill='url(%23pv)'/%3E%3Cpolygon points='430,260 710,260 660,880 340,880' fill='url(%23pv)'/%3E%3Cpolygon points='780,260 1060,260 1080,880 760,880' fill='url(%23pv)'/%3E%3Cpolygon points='1130,260 1410,260 1500,880 1180,880' fill='url(%23pv)'/%3E%3C/g%3E%3Crect x='260' y='130' width='220' height='95' rx='4' fill='%23e2e8f0' stroke='%2364748b' stroke-width='3'/%3E%3Crect x='295' y='152' width='42' height='58' fill='%2394a3b8'/%3E%3Crect x='355' y='152' width='42' height='58' fill='%2394a3b8'/%3E%3C/svg%3E");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+
+    .station-tint {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: rgba(244, 246, 249, var(--tint-alpha));
+      transition: background 0.2s ease;
+    }
+
+    /* Каркас додатку */
+    .app-shell {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Ліве бокове меню (ПК) */
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background: rgba(255, 255, 255, 0.96);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .brand-box {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 4px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    .nav-group {
+      padding: 14px 10px;
+    }
+
+    .nav-caption {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 0 10px 8px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #334155;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav-btn:hover {
+      background: #f1f5f9;
+      color: var(--text-main);
+    }
+
+    .nav-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .nav-btn .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .nav-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      opacity: 0.78;
+    }
+
+    .nav-btn.active svg {
+      stroke: #f59e0b;
+      opacity: 1;
+    }
+
+    .nav-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--red-bg);
+      color: var(--red-tx);
+      border: 1px solid var(--red-bd);
+    }
+
+    .nav-btn.active .nav-pill {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+    }
+
+    .sidebar-footer {
+      margin: 12px;
+      padding: 11px;
+      border-radius: 5px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green-dot);
+      margin-right: 6px;
+    }
+
+    /* Основна область та верхня шапка */
+    .main-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mobile-brand {
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .tag-scada {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: #334155;
+    }
+
+    .page-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .btn-dark {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+
+    .btn-dark:hover {
+      background: #1e293b;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-accent:hover {
+      background: var(--accent-dark);
+    }
+
+    .btn.active-toggle {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    .select-ctrl, .input-ctrl {
+      padding: 7px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      outline: none;
+    }
+
+    .select-ctrl:focus, .input-ctrl:focus {
+      border-color: var(--accent);
+    }
+
+    /* Робочий контейнер */
+    .content {
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section.active {
+      display: flex;
+    }
+
+    /* Картки SCADA */
+    .card {
+      background: rgba(255, 255, 255, var(--card-alpha));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* KPI сітка */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: rgba(255, 255, 255, var(--card-alpha));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    /* Бейджі ризику */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .risk-normal {
+      background: var(--green-bg);
+      border-color: var(--green-bd);
+      color: var(--green-tx);
+    }
+    .risk-normal .dot { background: var(--green-dot); }
+
+    .risk-medium {
+      background: var(--yellow-bg);
+      border-color: var(--yellow-bd);
+      color: var(--yellow-tx);
+    }
+    .risk-medium .dot { background: var(--yellow-dot); }
+
+    .risk-high {
+      background: var(--orange-bg);
+      border-color: var(--orange-bd);
+      color: var(--orange-tx);
+    }
+    .risk-high .dot { background: var(--orange-dot); }
+
+    .risk-critical {
+      background: var(--red-bg);
+      border-color: var(--red-bd);
+      color: var(--red-tx);
+    }
+    .risk-critical .dot { background: var(--red-dot); }
+
+    /* Однолінійна мнемосхема */
+    .sld-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sld-node {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .sld-node:hover {
+      background: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .sld-node.warn-node {
+      border-left: 4px solid var(--red-dot);
+    }
+
+    .sld-node-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .sld-node-id {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .sld-node-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .sld-metrics {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding-top: 6px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .sld-link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .sld-line {
+      width: 26px;
+      height: 2px;
+      background: var(--accent);
+      margin-bottom: 2px;
+    }
+
+    /* Двоколонкова сітка головної панелі */
+    .dash-split {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+    }
+
+    .node-mini-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .node-mini-item {
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .node-mini-item:hover {
+      background: #ffffff;
+      border-color: #94a3b8;
+    }
+
+    .node-mini-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .node-mini-reason {
+      font-size: 11px;
+      color: var(--text-sub);
+      line-height: 1.35;
+    }
+
+    /* Фільтри та таблиці */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-sub);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .pill-btn.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .table-wrap {
+      background: rgba(255, 255, 255, var(--card-alpha));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 12px;
+    }
+
+    thead th {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-soft);
+      color: var(--text-main);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr.clickable-row {
+      cursor: pointer;
+    }
+
+    tbody tr.clickable-row:hover {
+      background: #f8fafc;
+    }
+
+    /* Прогрес-бар ймовірності */
+    .prob-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .prob-track {
+      width: 96px;
+      height: 7px;
+      border-radius: 3px;
+      background: #e2e8f0;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .prob-fill {
+      height: 100%;
+      border-radius: 3px;
+    }
+
+    /* Мобільні картки для списків (< 768px) */
+    .mobile-cards-list {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .m-card {
+      background: rgba(255, 255, 255, var(--card-alpha));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      cursor: pointer;
+    }
+
+    .m-card.urgent-left {
+      border-left: 4px solid var(--red-dot);
+    }
+
+    .m-card.high-left {
+      border-left: 4px solid var(--orange-dot);
+    }
+
+    .m-card-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 9px 0;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
+      text-align: center;
+    }
+
+    .m-metric-box {
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 5px 4px;
+    }
+
+    /* Аналітика (сітка 2x2 графіків) */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .svg-chart-box {
+      width: 100%;
+      position: relative;
+    }
+
+    .svg-chart-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Налаштування */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .field-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .field-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border: 1px solid var(--border-soft);
+      border-radius: 5px;
+      background: #f8fafc;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    /* Висувна панель телеметрії вузла */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 40;
+      display: none;
+    }
+
+    .drawer-backdrop.open {
+      display: block;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-left: 1px solid var(--border);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform: translateX(100%);
+      transition: transform 0.22s ease;
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-body {
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .drawer-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Нижня панель навігації для смартфона */
+    .mobile-nav {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.98);
+      border-top: 1px solid var(--border);
+      padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .mobile-nav-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 2px;
+    }
+
+    .m-nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 2px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .m-nav-btn svg {
+      width: 16px;
+      height: 16px;
+      margin-bottom: 2px;
+      stroke: currentColor;
+    }
+
+    .m-nav-btn.active {
+      background: #f1f5f9;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Toast сповіщення */
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 18px;
+      z-index: 60;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toast.show {
+      display: flex;
+    }
+
+    /* Адаптивність для планшетів та смартфонів */
+    @media (max-width: 1024px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .sld-grid {
+        grid-template-columns: 1fr;
+      }
+      .sld-link {
+        flex-direction: row;
+        justify-content: center;
+        gap: 6px;
+      }
+      .sld-line {
+        width: 2px;
+        height: 16px;
+        margin-bottom: 0;
+      }
+      .dash-split,
+      .charts-grid,
+      .settings-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 767px) {
+      .sidebar {
+        display: none;
+      }
+      .mobile-brand {
+        display: flex;
+      }
+      .desktop-only {
+        display: none !important;
+      }
+      .mobile-nav {
+        display: block;
+      }
+      .topbar {
+        padding: 9px 12px;
+      }
+      .content {
+        padding: 12px 12px calc(74px + env(safe-area-inset-bottom, 0px));
+      }
+      .table-wrap.desktop-table {
+        display: none;
+      }
+      .mobile-cards-list {
+        display: flex;
+      }
+      .drawer {
+        top: auto;
+        max-width: 100%;
+        max-height: 88vh;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        border-radius: 10px 10px 0 0;
+        transform: translateY(100%);
+      }
+      .drawer.open {
+        transform: translateY(0);
+      }
+      .toast {
+        bottom: 68px;
+        left: 12px;
+        right: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Фонові шари станції -->
+  <div class="station-bg"></div>
+  <div class="station-tint" id="stationTint"></div>
+
+  <div class="app-shell">
+    <!-- ЛІВЕ БОКОВЕ МЕНЮ (ПК) -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand-box">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 120 120" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 63L27 57L16 44L33 43L27 28L43 32L43 16L55 25L60 10L65 25L77 16L77 32L93 28L87 43L104 44L93 57L108 63H94C93 44 78 30 60 30C42 30 27 44 26 63H12Z" fill="#E07A16"/>
+              <path d="M31 63C31 47 44 34 60 34C76 34 89 47 89 63" stroke="#E07A16" stroke-width="3" stroke-linecap="round"/>
+              <path d="M41 63C41 52.5 49.5 44 60 44C70.5 44 79 52.5 79 63" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="60" cy="65" r="16" fill="#E07A16"/>
+              <path d="M29 66.5H49L52.5 60.5L57.5 74.5L62.5 53.5L67.5 72.5L71 66.5H91" stroke="#1E293B" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M13 71H34C36 83 45 92 56 94V99" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+              <path d="M107 71H86C84 83 75 92 64 94V99" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+              <line x1="60" y1="86" x2="60" y2="104" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">HelioPulse</div>
+            <div class="brand-sub">Моніторинг та діагностика СЕС</div>
+          </div>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-caption">Розділи диспетчера</div>
+          <nav class="nav-list" aria-label="Головне меню">
+            <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">
+              <span class="nav-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                <span>Головна панель</span>
+              </span>
+            </button>
+
+            <button class="nav-btn" data-tab="equipment" onclick="switchTab('equipment')">
+              <span class="nav-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+                <span>Моніторинг обладнання</span>
+              </span>
+            </button>
+
+            <button class="nav-btn" data-tab="prediction" onclick="switchTab('prediction')">
+              <span class="nav-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <span>Прогноз відмов</span>
+              </span>
+              <span class="nav-pill mono">3</span>
+            </button>
+
+            <button class="nav-btn" data-tab="analytics" onclick="switchTab('analytics')">
+              <span class="nav-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span>Аналітика</span>
+              </span>
+            </button>
+
+            <button class="nav-btn" data-tab="history" onclick="switchTab('history')">
+              <span class="nav-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Історія попереджень</span>
+              </span>
+            </button>
+
+            <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+              <span class="nav-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>Налаштування системи</span>
+              </span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="status-line">
+          <span><span class="live-dot"></span>SCADA зв'язок</span>
+          <span class="mono" style="color: var(--green-tx);">ONLINE</span>
+        </div>
+        <div>Об'єкт: <strong>СЕС «Поділля-Солар»</strong></div>
+        <div style="margin-top:3px;">Цикл опиту: <span class="mono" id="sidebarPollLabel">15 сек</span></div>
+      </div>
+    </aside>
+
+    <!-- ОСНОВНА ЧАСТИНА -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-left">
+            <!-- Компактний логотип для смартфона -->
+            <div class="mobile-brand">
+              <div class="brand-logo" style="width:32px;height:32px;">
+                <svg viewBox="0 0 120 120" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 63L27 57L16 44L33 43L27 28L43 32L43 16L55 25L60 10L65 25L77 16L77 32L93 28L87 43L104 44L93 57L108 63H94C93 44 78 30 60 30C42 30 27 44 26 63H12Z" fill="#E07A16"/>
+                  <circle cx="60" cy="65" r="16" fill="#E07A16"/>
+                  <path d="M29 66.5H49L52.5 60.5L57.5 74.5L62.5 53.5L67.5 72.5L71 66.5H91" stroke="#1E293B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div>
+                <div class="brand-title" style="font-size:14px;">HelioPulse</div>
+                <div class="brand-sub" id="mobileSubTitle">Головна панель</div>
+              </div>
+            </div>
+
+            <!-- Заголовок для ПК -->
+            <div class="desktop-only">
+              <div class="page-title-row">
+                <h1 class="page-title" id="pageTitle">Головна панель</h1>
+                <span class="tag-scada mono">СЕС «Поділля-Солар» · 12.4 МВт</span>
+              </div>
+              <p class="page-subtitle" id="pageSubtitle">Загальний стан станції, однолінійна мнемосхема та контроль критичних вузлів</p>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button class="btn" id="btnTogglePhoto" onclick="togglePhotoMode()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span>Фото СЕС</span>
+            </button>
+
+            <select class="select-ctrl desktop-only" id="stationSelect" onchange="switchStation()">
+              <option value="podilska">СЕС «Поділля-Солар» (12.4 МВт)</option>
+              <option value="vinnytsia">СЕС «Вінницька-2» (8.6 МВт)</option>
+              <option value="yampil">СЕС «Ямпільська» (15.0 МВт)</option>
+            </select>
+
+            <button class="btn btn-dark" onclick="pollTelemetry()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Опитати</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ===================================================== -->
+        <!-- 1. ГОЛОВНА ПАНЕЛЬ -->
+        <!-- ===================================================== -->
+        <section class="section active" id="sec-dashboard">
+          <!-- 4 KPI картки -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Загальний стан станції</span>
+                <span class="badge risk-normal"><span class="dot"></span>Робота</span>
+              </div>
+              <div class="kpi-val mono" id="kpiHealth">94.2%</div>
+              <div class="kpi-sub">
+                <span>Активна генерація:</span>
+                <strong class="mono" style="color:var(--text-main);" id="kpiPower">10.84 МВт</strong>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Кількість обладнання</span>
+                <span class="tag-scada mono">4 групи</span>
+              </div>
+              <div class="kpi-val mono" id="kpiTotal">48 вузлів</div>
+              <div class="kpi-sub">
+                <span>Стринги, інвертори, КТП</span>
+                <strong class="mono">100% зв'язок</strong>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Справні пристрої</span>
+                <span class="badge risk-normal"><span class="dot"></span>Норма</span>
+              </div>
+              <div class="kpi-val mono" style="color:var(--green-tx);" id="kpiHealthy">41 у нормі</div>
+              <div class="kpi-sub">
+                <span>Без відхилень параметрів</span>
+                <strong class="mono">85.4% парку</strong>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Попередження та критичні</span>
+                <span class="badge risk-critical"><span class="dot"></span>Увага</span>
+              </div>
+              <div class="kpi-val mono" style="color:var(--red-tx);" id="kpiAlerts">4 / 3</div>
+              <div class="kpi-sub">
+                <span style="color:var(--yellow-tx);font-weight:600;">4 попередження</span>
+                <span style="color:var(--red-tx);font-weight:700;">3 критичні</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Однолінійна мнемосхема станції -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Однолінійна мнемосхема станції (Single-Line Diagram)</h2>
+                <p class="card-desc">Натисніть на будь-який вузол схеми для перегляду детальної телеметрії та 24-годинного профілю</p>
+              </div>
+              <span class="tag-scada mono">Інсоляція: 814 Вт/м² · Tпов: +19.5°C</span>
+            </div>
+
+            <div class="sld-grid">
+              <div class="sld-node" onclick="openDrawer('PV-S02')">
+                <div class="sld-node-head">
+                  <span class="sld-node-id mono">PV-S01..S24</span>
+                  <span class="badge risk-medium"><span class="dot"></span>Середній</span>
+                </div>
+                <div class="sld-node-name">Фотополе DC (24 стринги)</div>
+                <div class="sld-metrics mono">
+                  <span>U: <strong>742 В</strong></span>
+                  <span>P: <strong>11.12 МВт</strong></span>
+                </div>
+              </div>
+
+              <div class="sld-link" aria-hidden="true">
+                <div class="sld-line"></div>
+                <span class="mono">DC</span>
+              </div>
+
+              <div class="sld-node warn-node" onclick="openDrawer('INV-04')">
+                <div class="sld-node-head">
+                  <span class="sld-node-id mono">INV-01..04</span>
+                  <span class="badge risk-critical"><span class="dot"></span>Критичний</span>
+                </div>
+                <div class="sld-node-name">Інверторна група 0.4 кВ</div>
+                <div class="sld-metrics mono">
+                  <span>Tmax: <strong style="color:var(--red-tx);">84.6°C</strong></span>
+                  <span>P: <strong>10.89 МВт</strong></span>
+                </div>
+              </div>
+
+              <div class="sld-link" aria-hidden="true">
+                <div class="sld-line"></div>
+                <span class="mono">0.4 кВ</span>
+              </div>
+
+              <div class="sld-node" onclick="openDrawer('TR-01')">
+                <div class="sld-node-head">
+                  <span class="sld-node-id mono">КТП-1 / TR-01</span>
+                  <span class="badge risk-high"><span class="dot"></span>Високий</span>
+                </div>
+                <div class="sld-node-name">Трансформатор 0.4/10 кВ</div>
+                <div class="sld-metrics mono">
+                  <span>Tмасла: <strong style="color:var(--orange-tx);">76.2°C</strong></span>
+                  <span>ККД: <strong>99.1%</strong></span>
+                </div>
+              </div>
+
+              <div class="sld-link" aria-hidden="true">
+                <div class="sld-line"></div>
+                <span class="mono">10 кВ</span>
+              </div>
+
+              <div class="sld-node" onclick="openDrawer('SW-02')">
+                <div class="sld-node-head">
+                  <span class="sld-node-id mono">РП-10 кВ</span>
+                  <span class="badge risk-normal"><span class="dot"></span>Норма</span>
+                </div>
+                <div class="sld-node-name">Видача в мережу Обленерго</div>
+                <div class="sld-metrics mono">
+                  <span>U: <strong>10.18 кВ</strong></span>
+                  <span>P: <strong>10.84 МВт</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Графік генерації + Список стану вузлів -->
+          <div class="dash-split">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Добовий графік генерації потужності (МВт)</h2>
+                  <p class="card-desc">Фактична генерація (помаранчева лінія) та розрахунковий профіль за інсоляцією (пунктир)</p>
+                </div>
+                <span class="tag-scada mono">Пік: 11.4 МВт о 13:00</span>
+              </div>
+              <div class="svg-chart-box" id="dashGenSvgContainer"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Контроль вузлів станції</h2>
+                  <p class="card-desc">Натисніть на вузол для перегляду осцилограми</p>
+                </div>
+                <span class="tag-scada mono sort-mode-label">ПК: критичні в кінці</span>
+              </div>
+              <div class="node-mini-list" id="dashNodeList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- 2. МОНІТОРИНГ ОБЛАДНАННЯ -->
+        <!-- ===================================================== -->
+        <section class="section" id="sec-equipment">
+          <div class="card">
+            <div class="toolbar">
+              <div class="filter-pills" id="eqTypeFilters">
+                <button class="pill-btn active" data-type="all" onclick="setEqType('all')">Усі типи</button>
+                <button class="pill-btn" data-type="Сонячні панелі" onclick="setEqType('Сонячні панелі')">Сонячні панелі</button>
+                <button class="pill-btn" data-type="Інвертори" onclick="setEqType('Інвертори')">Інвертори</button>
+                <button class="pill-btn" data-type="Трансформатори" onclick="setEqType('Трансформатори')">Трансформатори</button>
+                <button class="pill-btn" data-type="З'єднання" onclick="setEqType(&quot;З'єднання&quot;)">З'єднання</button>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select class="select-ctrl" id="eqStatusFilter" onchange="renderEquipment()">
+                  <option value="all">Усі стани</option>
+                  <option value="normal">Зелений — Норма</option>
+                  <option value="medium">Жовтий — Середній</option>
+                  <option value="high">Помаранчевий — Високий</option>
+                  <option value="critical">Червоний — Критичний</option>
+                </select>
+                <input class="input-ctrl" id="eqSearch" type="text" placeholder="Пошук по ID або типу..." oninput="renderEquipment()" />
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <span style="font-size:11px;color:var(--text-muted);">Клік по рядку відкриває картку діагностики та графік 24 год</span>
+              <span class="tag-scada mono sort-mode-label">ПК: критичні в кінці</span>
+            </div>
+          </div>
+
+          <!-- Мобільні картки (< 768px) -->
+          <div class="mobile-cards-list" id="eqMobileList"></div>
+
+          <!-- Десктопна таблиця (>= 768px) -->
+          <div class="table-wrap desktop-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Тип обладнання</th>
+                  <th>Температура (°C)</th>
+                  <th>Напруга (В)</th>
+                  <th>Потужність (кВт)</th>
+                  <th>Технічний стан</th>
+                  <th style="text-align:right;">Діагностика</th>
+                </tr>
+              </thead>
+              <tbody id="eqTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- 3. ПРОГНОЗ ВІДМОВ -->
+        <!-- ===================================================== -->
+        <section class="section" id="sec-prediction">
+          <div class="card">
+            <div class="toolbar">
+              <div>
+                <h2 class="card-title">Прогнозування відмов обладнання (0–100%)</h2>
+                <p class="card-desc">Розрахунок ймовірності несправності на основі теплових аномалій, деградації ВАХ та опору ізоляції</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="tag-scada mono sort-mode-label">ПК: критичні в кінці</span>
+                <select class="select-ctrl" id="predSortSelect" onchange="renderPrediction()">
+                  <option value="adaptive">Адаптивний порядок (ПК / телефон)</option>
+                  <option value="desc">За спаданням ризику (100% → 0%)</option>
+                  <option value="asc">За зростанням ризику (0% → 100%)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Мобільні картки прогнозу (< 768px) -->
+          <div class="mobile-cards-list" id="predMobileList"></div>
+
+          <!-- Десктопна таблиця прогнозу (>= 768px) -->
+          <div class="table-wrap desktop-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Тип обладнання</th>
+                  <th>Ймовірність відмови</th>
+                  <th>Рівень ризику</th>
+                  <th>Причина потенційної несправності</th>
+                  <th>Залишковий ресурс</th>
+                  <th style="text-align:right;">Регламент</th>
+                </tr>
+              </thead>
+              <tbody id="predTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- 4. АНАЛІТИКА -->
+        <!-- ===================================================== -->
+        <section class="section" id="sec-analytics">
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Генерація електроенергії за 7 діб (МВт·год)</h2>
+                  <p class="card-desc">Фактичний виробіток станції по днях тижня</p>
+                </div>
+                <span class="tag-scada mono">Середнє: 74.8 МВт·год/добу</span>
+              </div>
+              <div class="svg-chart-box" id="chartWeeklyGen"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Температурний профіль вузлів (°C)</h2>
+                  <p class="card-desc">Критичний інвертор INV-04 проти середнього по парку</p>
+                </div>
+                <span class="badge risk-critical"><span class="dot"></span>Поріг 80°C</span>
+              </div>
+              <div class="svg-chart-box" id="chartTempProfile"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Струм та напруга стрінгів DC (А / В)</h2>
+                  <p class="card-desc">Порівняння робочої напруги (В) та струму навантаження (А) по групах</p>
+                </div>
+                <span class="tag-scada mono">Номінал: 750 В / 14.5 А</span>
+              </div>
+              <div class="svg-chart-box" id="chartCurrentVoltage"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Динаміка виявлених відхилень за 14 днів</h2>
+                  <p class="card-desc">Кількість активних попереджень та передвідмовних станів</p>
+                </div>
+                <span class="badge risk-high"><span class="dot"></span>Тренд +2 вузли</span>
+              </div>
+              <div class="svg-chart-box" id="chartFaultDynamics"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- 5. ІСТОРІЯ ПОПЕРЕДЖЕНЬ -->
+        <!-- ===================================================== -->
+        <section class="section" id="sec-history">
+          <div class="card">
+            <div class="toolbar">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <select class="select-ctrl" id="histRiskFilter" onchange="renderHistory()">
+                  <option value="all">Усі рівні ризику</option>
+                  <option value="critical">Критичний</option>
+                  <option value="high">Високий</option>
+                  <option value="medium">Середній</option>
+                  <option value="normal">Норма (інфо)</option>
+                </select>
+                <span class="tag-scada mono" id="histCountBadge">Записів: 8</span>
+                <span class="tag-scada mono sort-mode-label">ПК: критичні в кінці</span>
+              </div>
+
+              <button class="btn btn-dark" onclick="exportCsv()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Експорт CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Мобільні картки журналу (< 768px) -->
+          <div class="mobile-cards-list" id="histMobileList"></div>
+
+          <!-- Десктопна таблиця журналу (>= 768px) -->
+          <div class="table-wrap desktop-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Дата і час</th>
+                  <th>Обладнання</th>
+                  <th>Рівень ризику</th>
+                  <th>Причина</th>
+                  <th style="text-align:right;">Статус</th>
+                </tr>
+              </thead>
+              <tbody id="histTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- 6. НАЛАШТУВАННЯ СИСТЕМИ -->
+        <!-- ===================================================== -->
+        <section class="section" id="sec-settings">
+          <div class="settings-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Пороги діагностики та аварійних уставок</h2>
+                  <p class="card-desc">Параметри спрацювання попереджень прогнозу відмов</p>
+                </div>
+              </div>
+
+              <div class="field-block">
+                <div class="field-label-row">
+                  <span>Критичний поріг температури інвертора / КТП</span>
+                  <span class="mono" id="valTempThresh">80 °C</span>
+                </div>
+                <input type="range" min="65" max="95" value="80" oninput="document.getElementById('valTempThresh').textContent = this.value + ' °C'" />
+              </div>
+
+              <div class="field-block">
+                <div class="field-label-row">
+                  <span>Поріг формування попередження про відмову</span>
+                  <span class="mono" id="valProbThresh">65 %</span>
+                </div>
+                <input type="range" min="40" max="90" value="65" oninput="document.getElementById('valProbThresh').textContent = this.value + ' %'" />
+              </div>
+
+              <div class="field-block">
+                <div class="field-label-row">
+                  <span>Інтервал опитування телеметрії SCADA</span>
+                  <span class="mono" id="valPollSelectLabel">15 сек</span>
+                </div>
+                <select class="select-ctrl" id="pollIntervalSelect" onchange="updatePollRate(this.value)">
+                  <option value="5 сек">5 секунд (реальний час)</option>
+                  <option value="15 сек" selected>15 секунд (стандарт SCADA)</option>
+                  <option value="60 сек">60 секунд (економний режим)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Відображення та сповіщення персоналу</h2>
+                  <p class="card-desc">Налаштування прозорості фону станції та каналів оповіщення</p>
+                </div>
+              </div>
+
+              <div class="field-block">
+                <div class="field-label-row">
+                  <span>Щільність світлої підкладки поверх фото СЕС</span>
+                  <span class="mono" id="valTintAlpha">84 %</span>
+                </div>
+                <input type="range" id="tintSlider" min="45" max="96" value="84" oninput="setTintOpacity(this.value)" />
+              </div>
+
+              <label class="check-row">
+                <span>SMS / Telegram-сповіщення черговому інженеру при критичному ризику</span>
+                <input type="checkbox" checked />
+              </label>
+
+              <label class="check-row">
+                <span>Автоматичне формування заявки на ТО при ймовірності &gt; 85%</span>
+                <input type="checkbox" checked />
+              </label>
+
+              <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+                <button class="btn btn-accent" onclick="showToast('Налаштування системи збережено та застосовано')">
+                  Зберегти налаштування
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- НИЖНЯ НАВІГАЦІЙНА ПАНЕЛЬ ДЛЯ СМАРТФОНА (< 768px) -->
+  <nav class="mobile-nav" aria-label="Мобільна навігація">
+    <div class="mobile-nav-grid">
+      <button class="m-nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Головна</span>
+      </button>
+      <button class="m-nav-btn" data-tab="equipment" onclick="switchTab('equipment')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
+        <span>Вузли</span>
+      </button>
+      <button class="m-nav-btn" data-tab="prediction" onclick="switchTab('prediction')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Прогноз</span>
+      </button>
+      <button class="m-nav-btn" data-tab="analytics" onclick="switchTab('analytics')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Графіки</span>
+      </button>
+      <button class="m-nav-btn" data-tab="history" onclick="switchTab('history')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>Журнал</span>
+      </button>
+      <button class="m-nav-btn" data-tab="settings" onclick="switchTab('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4"/></svg>
+        <span>Налашт.</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ВИСУВНА ПАНЕЛЬ ТЕЛЕМЕТРІЇ ВУЗЛА -->
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+  <aside class="drawer" id="deviceDrawer" aria-label="Детальна телеметрія обладнання">
+    <div class="drawer-body">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--border-soft);">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong class="mono" style="font-size:16px;" id="drId">INV-04</strong>
+            <span class="badge risk-critical" id="drBadge"><span class="dot"></span>Критичний</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-sub);margin-top:3px;" id="drModel">Інвертор Huawei SUN2000-100KTL-M2</div>
+        </div>
+        <button class="btn" onclick="closeDrawer()">Закрити ✕</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
+        <div class="m-metric-box">
+          <div style="font-size:10px;color:var(--text-muted);">Температура</div>
+          <div class="mono" style="font-size:14px;font-weight:700;margin-top:2px;" id="drTemp">84.6 °C</div>
+        </div>
+        <div class="m-metric-box">
+          <div style="font-size:10px;color:var(--text-muted);">Напруга</div>
+          <div class="mono" style="font-size:14px;font-weight:700;margin-top:2px;" id="drVolt">402 В</div>
+        </div>
+        <div class="m-metric-box">
+          <div style="font-size:10px;color:var(--text-muted);">Потужність</div>
+          <div class="mono" style="font-size:14px;font-weight:700;margin-top:2px;" id="drPower">78.4 кВт</div>
+        </div>
+      </div>
+
+      <div style="padding:11px;border:1px solid var(--border);border-radius:5px;background:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+          <span style="font-weight:600;">Ймовірність відмови:</span>
+          <strong class="mono" id="drProb">91%</strong>
+        </div>
+        <div class="prob-track" style="width:100%;height:8px;">
+          <div class="prob-fill" id="drProbBar" style="width:91%;background:var(--red-dot);"></div>
+        </div>
+        <div style="font-size:11px;color:var(--text-sub);margin-top:8px;">
+          Орієнтовний ресурс до відмови: <strong class="mono" id="drRul">~36 год</strong>
+        </div>
+      </div>
+
+      <div style="padding:11px;border:1px solid var(--border);border-radius:5px;background:#ffffff;">
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">Технічна причина відхилення</div>
+        <div style="font-size:12px;line-height:1.45;color:var(--text-main);" id="drReason">—</div>
+      </div>
+
+      <div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Добовий тренд температури вузла (°C)</div>
+        <div class="svg-chart-box" id="drSvgChart"></div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <button class="btn" onclick="closeDrawer()">Скасувати</button>
+      <button class="btn btn-accent" onclick="createOrderFromDrawer()">Створити наряд на ТО</button>
+    </div>
+  </aside>
+
+  <!-- TOAST -->
+  <div class="toast" id="toastBox">
+    <span style="width:8px;height:8px;border-radius:2px;background:#22c55e;"></span>
+    <span id="toastText">Готово</span>
+  </div>
+
+  <script>
+    // Демонстраційні дані реального обладнання СЕС
+    const equipmentData = [
+      {
+        id: 'INV-01',
+        type: 'Інвертори',
+        model: 'Huawei SUN2000-100KTL-M2',
+        temp: 44.2,
+        voltage: 401,
+        power: 96.4,
+        risk: 'normal',
+        prob: 6,
+        rul: '> 4800 год',
+        reason: 'Штатний тепловий режим силових ключів, гармонічні спотворення THD < 1.4%.',
+        trend24h: [24, 23, 28, 36, 41, 44.2, 43, 39]
+      },
+      {
+        id: 'INV-02',
+        type: 'Інвертори',
+        model: 'Huawei SUN2000-100KTL-M2',
+        temp: 46.8,
+        voltage: 400,
+        power: 95.1,
+        risk: 'normal',
+        prob: 9,
+        rul: '> 4500 год',
+        reason: 'Параметри MPPT-трекерів у межах допуску, охолодження стабільне.',
+        trend24h: [25, 24, 29, 38, 44, 46.8, 45, 40]
+      },
+      {
+        id: 'PV-S01',
+        type: 'Сонячні панелі',
+        model: 'LONGi Hi-MO 6 580W (Стринг 1)',
+        temp: 38.5,
+        voltage: 754,
+        power: 118.2,
+        risk: 'normal',
+        prob: 4,
+        rul: '> 6000 год',
+        reason: 'Рівномірна ВАХ по всій довжині стрингу, затінення відсутнє.',
+        trend24h: [18, 17, 24, 32, 37, 38.5, 36, 29]
+      },
+      {
+        id: 'SW-02',
+        type: "З'єднання",
+        model: 'Комірка КРПЗ-10 кВ / Ввід №2',
+        temp: 33.4,
+        voltage: 10180,
+        power: 5420.0,
+        risk: 'normal',
+        prob: 5,
+        rul: '> 5200 год',
+        reason: 'Перехідний опір контактної групи в межах норми (38 мкОм).',
+        trend24h: [22, 22, 25, 29, 32, 33.4, 32, 28]
+      },
+      {
+        id: 'PV-S02',
+        type: 'Сонячні панелі',
+        model: 'LONGi Hi-MO 6 580W (Стринг 2)',
+        temp: 54.1,
+        voltage: 718,
+        power: 104.6,
+        risk: 'medium',
+        prob: 42,
+        rul: '~420 год',
+        reason: 'Зниження напруги на 4.8% та локальний нагрів 3-го модуля через пилове забруднення / мікротріщину.',
+        trend24h: [20, 19, 30, 44, 51, 54.1, 50, 38]
+      },
+      {
+        id: 'INV-03',
+        type: 'Інвертори',
+        model: 'Huawei SUN2000-100KTL-M2',
+        temp: 61.5,
+        voltage: 398,
+        power: 91.0,
+        risk: 'medium',
+        prob: 48,
+        rul: '~360 год',
+        reason: 'Підвищення температури радіатора на +14°C відносно сусідніх інверторів (засмічення решітки вентилятора).',
+        trend24h: [26, 25, 34, 49, 58, 61.5, 59, 47]
+      },
+      {
+        id: 'TR-01',
+        type: 'Трансформатори',
+        model: 'КТП-1 ТМГ-1250/10/0.4 кВ',
+        temp: 76.2,
+        voltage: 10140,
+        power: 5390.0,
+        risk: 'high',
+        prob: 74,
+        rul: '~140 год',
+        reason: 'Перегрів верхніх шарів трансформаторного масла (76.2°C) та несиметрія струму фази B на 6.4%.',
+        trend24h: [42, 40, 48, 61, 71, 76.2, 74, 65]
+      },
+      {
+        id: 'JB-14',
+        type: "З'єднання",
+        model: 'Клемна коробка DC-14 (MC4)',
+        temp: 79.8,
+        voltage: 729,
+        power: 88.5,
+        risk: 'high',
+        prob: 79,
+        rul: '~96 год',
+        reason: 'Зростання контактного опору на плюсовій шині DC-14, ризик оплавлення роз’єму MC4 при піковому струмі.',
+        trend24h: [24, 23, 39, 59, 73, 79.8, 75, 54]
+      },
+      {
+        id: 'INV-04',
+        type: 'Інвертори',
+        model: 'Huawei SUN2000-100KTL-M2',
+        temp: 84.6,
+        voltage: 402,
+        power: 78.4,
+        risk: 'critical',
+        prob: 91,
+        rul: '~36 год',
+        reason: 'Критична деградація IGBT-модуля фази L2 та відмова кулера №2; автоматичний дерейтинг потужності на 21%.',
+        trend24h: [31, 30, 48, 69, 80, 84.6, 83, 68]
+      },
+      {
+        id: 'PV-S19',
+        type: 'Сонячні панелі',
+        model: 'LONGi Hi-MO 6 580W (Стринг 19)',
+        temp: 82.1,
+        voltage: 664,
+        power: 81.2,
+        risk: 'critical',
+        prob: 87,
+        rul: '~48 год',
+        reason: 'Активація байпасного діода та виражений hotspot (82.1°C) у розподільчій коробці панелі №14.',
+        trend24h: [22, 21, 41, 64, 77, 82.1, 79, 57]
+      }
+    ];
+
+    const historyData = [
+      { date: '12.12.2026 14:12', device: 'INV-01 (Інвертор)', devId: 'INV-01', risk: 'normal', reason: 'Планова самодіагностика ізоляції DC успішно завершена (Rіз = 42 МОм)', status: 'Норма' },
+      { date: '12.12.2026 13:45', device: 'PV-S02 (Стринг 2)', devId: 'PV-S02', risk: 'medium', reason: 'Відхилення струму стрингу на 4.8% відносно еталонного поля', status: 'На контролі' },
+      { date: '12.12.2026 12:30', device: 'INV-03 (Інвертор)', devId: 'INV-03', risk: 'medium', reason: 'Зростання температури радіатора до 61.5°C при навантаженні 91%', status: 'На контролі' },
+      { date: '12.12.2026 11:18', device: 'TR-01 (КТП-1)', devId: 'TR-01', risk: 'high', reason: 'Температура масла перевищила попереджувальну уставку 75°C', status: 'В роботі' },
+      { date: '12.12.2026 10:52', device: 'JB-14 (З’єднання DC)', devId: 'JB-14', risk: 'high', reason: 'Тепловізійне відхилення на клемній групі DC-14 (+34°C до фону)', status: 'В роботі' },
+      { date: '12.12.2026 09:40', device: 'PV-S19 (Стринг 19)', devId: 'PV-S19', risk: 'critical', reason: 'Пробій байпасного діода та падіння напруги стрингу до 664 В', status: 'Активно' },
+      { date: '12.12.2026 09:15', device: 'INV-04 (Інвертор)', devId: 'INV-04', risk: 'critical', reason: 'Перегрів IGBT-модуля (84.6°C) та зупинка вентилятора охолодження №2', status: 'Активно' }
+    ];
+
+    const riskMeta = {
+      normal: { label: 'Норма', cls: 'risk-normal', barColor: '#16a34a' },
+      medium: { label: 'Середній', cls: 'risk-medium', barColor: '#eab308' },
+      high: { label: 'Високий', cls: 'risk-high', barColor: '#f97316' },
+      critical: { label: 'Критичний', cls: 'risk-critical', barColor: '#dc2626' }
+    };
+
+    const pageTitles = {
+      dashboard: ['Головна панель', 'Загальний стан станції, однолінійна мнемосхема та контроль критичних вузлів'],
+      equipment: ['Моніторинг обладнання', 'Телеметрія в реальному часі: температура, напруга, потужність та технічний стан'],
+      prediction: ['Прогноз відмов', 'Ймовірність несправності (0–100%), рівень ризику та технічна причина'],
+      analytics: ['Аналітика', 'Графіки генерації, температури, струму, напруги та динаміки несправностей'],
+      history: ['Історія попереджень', 'Журнал подій, рівень ризику, причина та експорт звітності'],
+      settings: ['Налаштування системи', 'Уставки спрацювання попереджень, інтервал опитування та вигляд фону']
+    };
+
+    let currentEqType = 'all';
+    let isPhotoClear = false;
+    let activeDrawerDevice = null;
+
+    // Визначення ширини екрана для адаптивного сортування рядків:
+    // На телефоні (< 768px): критичні та високі ризики ПЕРШИМИ зверху.
+    // На комп'ютері (>= 768px): норма та середній ризик зверху, високі та критичні В КІНЦІ.
+    function isMobileScreen() {
+      return window.innerWidth < 768;
+    }
+
+    function getRiskWeight(risk) {
+      if (isMobileScreen()) {
+        return { critical: 0, high: 1, medium: 2, normal: 3 }[risk] ?? 9;
+      }
+      return { normal: 0, medium: 1, high: 2, critical: 3 }[risk] ?? 9;
+    }
+
+    function sortAdaptively(list, riskField = 'risk') {
+      const mobile = isMobileScreen();
+      return [...list].sort((a, b) => {
+        const diff = getRiskWeight(a[riskField]) - getRiskWeight(b[riskField]);
+        if (diff !== 0) return diff;
+        if (typeof a.prob === 'number' && typeof b.prob === 'number') {
+          return mobile ? b.prob - a.prob : a.prob - b.prob;
+        }
+        return 0;
+      });
+    }
+
+    function updateSortLabels() {
+      const text = isMobileScreen()
+        ? 'Телефон: критичні зверху'
+        : 'ПК: критичні в кінці';
+      document.querySelectorAll('.sort-mode-label').forEach(el => {
+        el.textContent = text;
+      });
+    }
+
+    // Перемикання розділів
+    function switchTab(tab) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById('sec-' + tab);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      document.querySelectorAll('.m-nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+
+      if (pageTitles[tab]) {
+        document.getElementById('pageTitle').textContent = pageTitles[tab][0];
+        document.getElementById('pageSubtitle').textContent = pageTitles[tab][1];
+        document.getElementById('mobileSubTitle').textContent = pageTitles[tab][0];
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Перемикач чіткості фонового фото сонячної станції
+    function togglePhotoMode() {
+      isPhotoClear = !isPhotoClear;
+      const btn = document.getElementById('btnTogglePhoto');
+      btn.classList.toggle('active-toggle', isPhotoClear);
+      if (isPhotoClear) {
+        setTintOpacity(52);
+        document.getElementById('tintSlider').value = 52;
+      } else {
+        setTintOpacity(84);
+        document.getElementById('tintSlider').value = 84;
+      }
+    }
+
+    function setTintOpacity(percent) {
+      const p = Number(percent);
+      document.documentElement.style.setProperty('--tint-alpha', (p / 100).toFixed(2));
+      document.documentElement.style.setProperty('--card-alpha', p < 65 ? '0.84' : '0.96');
+      document.getElementById('valTintAlpha').textContent = p + ' %';
+    }
+
+    // Рендер списку контролю вузлів на Головній панелі
+    function renderDashboardNodes() {
+      const box = document.getElementById('dashNodeList');
+      const sample = equipmentData.filter(d => ['INV-01', 'PV-S02', 'TR-01', 'INV-04', 'PV-S19'].includes(d.id));
+      const sorted = sortAdaptively(sample, 'risk');
+
+      box.innerHTML = sorted.map(d => {
+        const rm = riskMeta[d.risk];
+        return `
+          <div class="node-mini-item" onclick="openDrawer('${d.id}')">
+            <div class="node-mini-top">
+              <div>
+                <strong class="mono" style="font-size:12px;">${d.id}</strong>
+                <span style="font-size:11px;color:var(--text-muted);margin-left:5px;">${d.type}</span>
+              </div>
+              <span class="badge ${rm.cls} mono"><span class="dot"></span>${rm.label} · ${d.prob}%</span>
+            </div>
+            <div class="node-mini-reason">${d.reason}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Фільтр та рендер розділу Моніторинг обладнання
+    function setEqType(type) {
+      currentEqType = type;
+      document.querySelectorAll('#eqTypeFilters .pill-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.type === type);
+      });
+      renderEquipment();
+    }
+
+    function renderEquipment() {
+      const statusFilter = document.getElementById('eqStatusFilter').value;
+      const query = document.getElementById('eqSearch').value.trim().toLowerCase();
+
+      const filtered = equipmentData.filter(d => {
+        const okType = currentEqType === 'all' || d.type === currentEqType;
+        const okStatus = statusFilter === 'all' || d.risk === statusFilter;
+        const okQuery = !query || d.id.toLowerCase().includes(query) || d.type.toLowerCase().includes(query) || d.model.toLowerCase().includes(query);
+        return okType && okStatus && okQuery;
+      });
+
+      const ordered = sortAdaptively(filtered, 'risk');
+      const tbody = document.getElementById('eqTableBody');
+      const mList = document.getElementById('eqMobileList');
+
+      if (ordered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:22px;">Обладнання за обраним фільтром не знайдено.</td></tr>`;
+        mList.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);font-size:12px;">Обладнання за обраним фільтром не знайдено.</div>`;
+        return;
+      }
+
+      tbody.innerHTML = ordered.map(d => {
+        const rm = riskMeta[d.risk];
+        return `
+          <tr class="clickable-row" onclick="openDrawer('${d.id}')">
+            <td class="mono" style="font-weight:700;">${d.id}</td>
+            <td>
+              <div style="font-weight:600;">${d.type}</div>
+              <div style="font-size:11px;color:var(--text-muted);">${d.model}</div>
+            </td>
+            <td class="mono" style="font-weight:700;color:${d.temp >= 80 ? 'var(--red-tx)' : d.temp >= 70 ? 'var(--orange-tx)' : 'var(--text-main)'};">${d.temp.toFixed(1)} °C</td>
+            <td class="mono">${d.voltage.toLocaleString('uk-UA')} В</td>
+            <td class="mono" style="font-weight:600;">${d.power.toFixed(1)} кВт</td>
+            <td><span class="badge ${rm.cls}"><span class="dot"></span>${rm.label}</span></td>
+            <td style="text-align:right;font-weight:600;color:var(--accent-dark);">Графік →</td>
+          </tr>
+        `;
+      }).join('');
+
+      mList.innerHTML = ordered.map(d => {
+        const rm = riskMeta[d.risk];
+        const borderCls = d.risk === 'critical' ? 'urgent-left' : d.risk === 'high' ? 'high-left' : '';
+        return `
+          <div class="m-card ${borderCls}" onclick="openDrawer('${d.id}')">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <strong class="mono" style="font-size:13px;">${d.id}</strong>
+                <span style="font-size:11px;color:var(--text-sub);margin-left:5px;">${d.type}</span>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${d.model}</div>
+              </div>
+              <span class="badge ${rm.cls}"><span class="dot"></span>${rm.label}</span>
+            </div>
+            <div class="m-card-metrics mono">
+              <div class="m-metric-box">
+                <div style="font-size:10px;color:var(--text-muted);">Темп.</div>
+                <div style="font-size:12px;font-weight:700;">${d.temp.toFixed(1)}°C</div>
+              </div>
+              <div class="m-metric-box">
+                <div style="font-size:10px;color:var(--text-muted);">Напруга</div>
+                <div style="font-size:12px;font-weight:700;">${d.voltage} В</div>
+              </div>
+              <div class="m-metric-box">
+                <div style="font-size:10px;color:var(--text-muted);">Потужність</div>
+                <div style="font-size:12px;font-weight:700;">${d.power.toFixed(0)} кВт</div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;">
+              <span style="color:var(--text-sub);">Ризик відмови: <strong class="mono">${d.prob}%</strong></span>
+              <span style="font-weight:600;color:var(--accent-dark);">Діагностика →</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Рендер розділу Прогноз відмов
+    function renderPrediction() {
+      const mode = document.getElementById('predSortSelect').value;
+      let ordered;
+      if (mode === 'desc') {
+        ordered = [...equipmentData].sort((a, b) => b.prob - a.prob);
+      } else if (mode === 'asc') {
+        ordered = [...equipmentData].sort((a, b) => a.prob - b.prob);
+      } else {
+        ordered = sortAdaptively(equipmentData, 'risk');
+      }
+
+      const tbody = document.getElementById('predTableBody');
+      const mList = document.getElementById('predMobileList');
+
+      tbody.innerHTML = ordered.map(d => {
+        const rm = riskMeta[d.risk];
+        return `
+          <tr class="clickable-row" onclick="openDrawer('${d.id}')">
+            <td class="mono" style="font-weight:700;">${d.id}</td>
+            <td>${d.type}</td>
+            <td>
+              <div class="prob-row">
+                <div class="prob-track"><div class="prob-fill" style="width:${d.prob}%;background:${rm.barColor};"></div></div>
+                <strong class="mono">${d.prob}%</strong>
+              </div>
+            </td>
+            <td><span class="badge ${rm.cls}"><span class="dot"></span>${rm.label}</span></td>
+            <td style="max-width:340px;line-height:1.35;">${d.reason}</td>
+            <td class="mono" style="white-space:nowrap;">${d.rul}</td>
+            <td style="text-align:right;">
+              <button class="btn" onclick="event.stopPropagation(); showToast('Створено наряд на ТО для ${d.id}')">Наряд ТО</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      mList.innerHTML = ordered.map(d => {
+        const rm = riskMeta[d.risk];
+        return `
+          <div class="m-card" onclick="openDrawer('${d.id}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <div>
+                <strong class="mono" style="font-size:13px;">${d.id}</strong>
+                <span style="font-size:11px;color:var(--text-muted);margin-left:5px;">${d.type}</span>
+              </div>
+              <span class="badge ${rm.cls} mono"><span class="dot"></span>${rm.label} · ${d.prob}%</span>
+            </div>
+            <div class="prob-track" style="width:100%;margin-bottom:8px;">
+              <div class="prob-fill" style="width:${d.prob}%;background:${rm.barColor};"></div>
+            </div>
+            <div style="font-size:11px;color:var(--text-sub);line-height:1.4;margin-bottom:8px;">${d.reason}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:7px;border-top:1px solid var(--border-soft);font-size:11px;">
+              <span>Ресурс: <strong class="mono">${d.rul}</strong></span>
+              <button class="btn btn-dark" onclick="event.stopPropagation(); showToast('Створено наряд на ТО для ${d.id}')">Наряд на ТО</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Рендер розділу Історія попереджень
+    function renderHistory() {
+      const f = document.getElementById('histRiskFilter').value;
+      const filtered = historyData.filter(h => f === 'all' || h.risk === f);
+      const ordered = sortAdaptively(filtered, 'risk');
+
+      document.getElementById('histCountBadge').textContent = 'Записів: ' + ordered.length;
+
+      document.getElementById('histTableBody').innerHTML = ordered.map(h => {
+        const rm = riskMeta[h.risk];
+        return `
+          <tr class="clickable-row" onclick="openDrawer('${h.devId}')">
+            <td class="mono" style="white-space:nowrap;color:var(--text-sub);">${h.date}</td>
+            <td style="font-weight:600;">${h.device}</td>
+            <td><span class="badge ${rm.cls}"><span class="dot"></span>${rm.label}</span></td>
+            <td>${h.reason}</td>
+            <td style="text-align:right;"><span class="tag-scada">${h.status}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('histMobileList').innerHTML = ordered.map(h => {
+        const rm = riskMeta[h.risk];
+        return `
+          <div class="m-card" onclick="openDrawer('${h.devId}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
+              <strong style="font-size:12px;">${h.device}</strong>
+              <span class="badge ${rm.cls}"><span class="dot"></span>${rm.label}</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-main);line-height:1.35;margin-bottom:6px;">${h.reason}</div>
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);">
+              <span class="mono">${h.date}</span>
+              <strong style="color:var(--text-sub);">${h.status}</strong>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Чистий вбудований генератор SVG-графіків (без жодних зовнішніх бібліотек)
+    function buildLineSvg(options) {
+      const w = 560, h = 210;
+      const padL = 42, padR = 16, padT = 16, padB = 30;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const labels = options.labels;
+      const minV = options.min ?? 0;
+      const maxV = options.max ?? 100;
+      const span = (maxV - minV) || 1;
+
+      const getX = i => padL + (i / Math.max(1, labels.length - 1)) * plotW;
+      const getY = v => padT + plotH - ((v - minV) / span) * plotH;
+
+      let gridHtml = '';
+      const steps = 4;
+      for (let s = 0; s <= steps; s++) {
+        const val = minV + (span / steps) * s;
+        const y = getY(val).toFixed(1);
+        gridHtml += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        gridHtml += `<text x="${padL - 6}" y="${Number(y) + 3}" text-anchor="end" font-size="10" fill="#64748b" font-family="JetBrains Mono, monospace">${Math.round(val)}</text>`;
+      }
+
+      let xLabelsHtml = '';
+      labels.forEach((lbl, idx) => {
+        if (labels.length <= 8 || idx % 2 === 0) {
+          const x = getX(idx).toFixed(1);
+          xLabelsHtml += `<text x="${x}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#64748b" font-family="JetBrains Mono, monospace">${lbl}</text>`;
+        }
+      });
+
+      let seriesHtml = '';
+      options.series.forEach(ser => {
+        const pts = ser.data.map((v, i) => `${getX(i).toFixed(1)},${getY(v).toFixed(1)}`).join(' ');
+        if (ser.area) {
+          const firstX = getX(0).toFixed(1);
+          const lastX = getX(ser.data.length - 1).toFixed(1);
+          const baseY = (padT + plotH).toFixed(1);
+          seriesHtml += `<polygon points="${firstX},${baseY} ${pts} ${lastX},${baseY}" fill="${ser.color}" opacity="0.12"/>`;
+        }
+        seriesHtml += `<polyline fill="none" stroke="${ser.color}" stroke-width="${ser.width || 2.4}" ${ser.dashed ? 'stroke-dasharray="5,4"' : ''} points="${pts}"/>`;
+        ser.data.forEach((v, i) => {
+          const cx = getX(i).toFixed(1);
+          const cy = getY(v).toFixed(1);
+          seriesHtml += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="#ffffff" stroke="${ser.color}" stroke-width="2"><title>${labels[i]}: ${v} ${options.unit || ''}</title></circle>`;
+        });
+      });
+
+      return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${gridHtml}${xLabelsHtml}${seriesHtml}</svg>`;
+    }
+
+    function buildBarSvg(labels, values, color, unit) {
+      const w = 560, h = 210;
+      const padL = 42, padR = 16, padT = 16, padB = 30;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxV = Math.max(...values) * 1.15 || 10;
+      const barSlot = plotW / labels.length;
+      const barW = Math.min(34, barSlot * 0.56);
+
+      let html = '';
+      for (let s = 0; s <= 4; s++) {
+        const val = (maxV / 4) * s;
+        const y = (padT + plotH - (val / maxV) * plotH).toFixed(1);
+        html += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        html += `<text x="${padL - 6}" y="${Number(y) + 3}" text-anchor="end" font-size="10" fill="#64748b" font-family="JetBrains Mono, monospace">${Math.round(val)}</text>`;
+      }
+
+      values.forEach((v, i) => {
+        const bh = (v / maxV) * plotH;
+        const x = padL + i * barSlot + (barSlot - barW) / 2;
+        const y = padT + plotH - bh;
+        html += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${color}"><title>${labels[i]}: ${v} ${unit}</title></rect>`;
+        html += `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#64748b" font-family="JetBrains Mono, monospace">${labels[i]}</text>`;
+      });
+
+      return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${html}</svg>`;
+    }
+
+    function renderAllCharts() {
+      // 1. Головна панель — добова генерація
+      document.getElementById('dashGenSvgContainer').innerHTML = buildLineSvg({
+        labels: ['06:00', '08:00', '10:00', '12:00', '13:00', '14:00', '16:00', '18:00'],
+        min: 0,
+        max: 13,
+        unit: 'МВт',
+        series: [
+          { data: [0.6, 3.8, 7.9, 10.9, 11.6, 11.2, 7.4, 2.1], color: '#94a3b8', width: 2, dashed: true },
+          { data: [0.5, 3.6, 7.6, 10.5, 11.4, 10.84, 7.1, 1.9], color: '#e07a16', width: 2.6, area: true }
+        ]
+      });
+
+      // 2. Аналітика — 4 графіки
+      document.getElementById('chartWeeklyGen').innerHTML = buildBarSvg(
+        ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
+        [72.4, 78.1, 65.3, 81.0, 76.8, 74.2, 75.9],
+        '#e07a16',
+        'МВт·год'
+      );
+
+      document.getElementById('chartTempProfile').innerHTML = buildLineSvg({
+        labels: ['06:00', '08:00', '10:00', '12:00', '13:00', '14:00', '16:00', '18:00'],
+        min: 15,
+        max: 95,
+        unit: '°C',
+        series: [
+          { data: [24, 29, 36, 42, 45, 45.5, 41, 33], color: '#16a34a', width: 2.2 },
+          { data: [31, 48, 69, 80, 83.5, 84.6, 81, 68], color: '#dc2626', width: 2.6, area: true }
+        ]
+      });
+
+      document.getElementById('chartCurrentVoltage').innerHTML = buildLineSvg({
+        labels: ['S01', 'S02', 'S05', 'S09', 'S12', 'S15', 'S19', 'S24'],
+        min: 600,
+        max: 780,
+        unit: 'В',
+        series: [
+          { data: [754, 718, 751, 749, 753, 746, 664, 752], color: '#0f172a', width: 2.4, area: true }
+        ]
+      });
+
+      document.getElementById('chartFaultDynamics').innerHTML = buildBarSvg(
+        ['01.12', '03.12', '05.12', '07.12', '09.12', '11.12', '12.12'],
+        [3, 3, 4, 4, 5, 6, 7],
+        '#dc2626',
+        'подій'
+      );
+    }
+
+    // Висувна панель телеметрії вузла
+    function openDrawer(id) {
+      const dev = equipmentData.find(d => d.id === id) || equipmentData[0];
+      activeDrawerDevice = dev;
+      const rm = riskMeta[dev.risk];
+
+      document.getElementById('drId').textContent = dev.id;
+      document.getElementById('drModel').textContent = dev.type + ' · ' + dev.model;
+
+      const badge = document.getElementById('drBadge');
+      badge.className = 'badge ' + rm.cls;
+      badge.innerHTML = `<span class="dot"></span>${rm.label}`;
+
+      document.getElementById('drTemp').textContent = dev.temp.toFixed(1) + ' °C';
+      document.getElementById('drVolt').textContent = dev.voltage.toLocaleString('uk-UA') + ' В';
+      document.getElementById('drPower').textContent = dev.power.toFixed(1) + ' кВт';
+      document.getElementById('drProb').textContent = dev.prob + '%';
+      document.getElementById('drProbBar').style.width = dev.prob + '%';
+      document.getElementById('drProbBar').style.background = rm.barColor;
+      document.getElementById('drRul').textContent = dev.rul;
+      document.getElementById('drReason').textContent = dev.reason;
+
+      document.getElementById('drSvgChart').innerHTML = buildLineSvg({
+        labels: ['06:00', '08:00', '10:00', '12:00', '13:00', '14:00', '16:00', '18:00'],
+        min: 15,
+        max: 95,
+        unit: '°C',
+        series: [
+          { data: dev.trend24h, color: rm.barColor, width: 2.5, area: true }
+        ]
+      });
+
+      document.getElementById('drawerBackdrop').classList.add('open');
+      document.getElementById('deviceDrawer').classList.add('open');
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawerBackdrop').classList.remove('open');
+      document.getElementById('deviceDrawer').classList.remove('open');
+    }
+
+    function createOrderFromDrawer() {
+      if (!activeDrawerDevice) return;
+      showToast('Сформовано наряд на ТО для вузла ' + activeDrawerDevice.id);
+      closeDrawer();
+    }
+
+    // Експорт CSV
+    function exportCsv() {
+      const rows = [['Дата і час', 'Обладнання', 'Рівень ризику', 'Причина', 'Статус']];
+      historyData.forEach(h => {
+        rows.push([h.date, h.device, riskMeta[h.risk].label, h.reason, h.status]);
+      });
+      const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'HelioPulse_Journal_SES.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Журнал попереджень експортовано у CSV');
+    }
+
+    // Імітація живого опитування контролерів
+    function pollTelemetry() {
+      equipmentData.forEach(d => {
+        const delta = (Math.random() - 0.48) * 0.4;
+        d.temp = Math.max(22, Number((d.temp + delta).toFixed(1)));
+      });
+      renderDashboardNodes();
+      renderEquipment();
+      showToast('Телеметрію з 48 контролерів успішно оновлено');
+    }
+
+    function switchStation() {
+      const sel = document.getElementById('stationSelect');
+      const label = sel.options[sel.selectedIndex].text;
+      document.querySelector('.tag-scada').textContent = label;
+      showToast('Перемкнено об’єкт: ' + label);
+    }
+
+    function updatePollRate(val) {
+      document.getElementById('valPollSelectLabel').textContent = val;
+      document.getElementById('sidebarPollLabel').textContent = val;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastText').textContent = msg;
+      box.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.remove('show'), 3200);
+    }
+
+    // Реактивне оновлення порядку рядків при зміні ширини вікна
+    window.addEventListener('resize', () => {
+      updateSortLabels();
+      renderDashboardNodes();
+      renderEquipment();
+      renderPrediction();
+      renderHistory();
+    });
+
+    // Ініціалізація при завантаженні
+    document.addEventListener('DOMContentLoaded', () => {
+      updateSortLabels();
+      renderDashboardNodes();
+      renderEquipment();
+      renderPrediction();
+      renderHistory();
+      renderAllCharts();
+    });
+  </script>
+</body>
+</html>
